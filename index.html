@@ -808,7 +808,51 @@
       if (!prev || prev === 0) return curr > 0 ? 100 : 0;
       return ((curr - prev) / Math.abs(prev)) * 100;
     }
+// ===== AUTO-RANGO (health) =====
+function isoFromHealthMod_(isoDt) {
+  // "2026-03-03T19:41:57.523Z" -> "2026-03-03"
+  const m = String(isoDt || '').match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : null;
+}
 
+function addDaysISO_(isoDate, days) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + Number(days || 0));
+  const yyyy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+async function getHealth_() {
+  const url = API_BASE + '?' + qs({ api: 'health' });
+  const payload = await jsonp(url, '__cbHealth_' + Date.now());
+  if (!payload || payload.error) throw new Error(payload?.message || 'Error health');
+  return payload;
+}
+
+async function autoInitRange_() {
+  // Toma fecha real del archivo y arma rango útil (7 días)
+  const health = await getHealth_();
+  const mod = health?.archivos?.["detalle_comprobante.csv"]?.modificado;
+  const hasta = isoFromHealthMod_(mod);
+  if (!hasta) return null;
+
+  const desde = addDaysISO_(hasta, -7);
+
+  // Set inputs calendario (aunque no estén visibles)
+  const inpD = document.getElementById('desde');
+  const inpH = document.getElementById('hasta');
+  if (inpD) inpD.value = desde;
+  if (inpH) inpH.value = hasta;
+
+  // Set customStart/customEnd (para que periodSelect=custom funcione coherente)
+  customStart = new Date(desde + 'T00:00:00');
+  customEnd   = new Date(hasta + 'T00:00:00');
+
+  return { desde, hasta };
+}
     // =========================================================================
     // DATE RANGES - Usa la fecha mas reciente de los datos como referencia
     // =========================================================================
@@ -1002,20 +1046,72 @@
       setLoading();
 
       try {
-        await loadVentas(opts || null);
+  // 1) Si no vienen fechas explícitas, auto-rango según health
+  let effectiveOpts = opts || null;
+
+  if (!effectiveOpts) {
+    const r = await autoInitRange_(); // {desde,hasta}
+    if (r) {
+      // Forzamos "custom" para que no quede “Mes actual” cuando en realidad usamos health-range
+      const ps = document.getElementById('periodSelect');
+      if (ps) ps.value = 'custom';
+      updateCalendarVisibility();
+      effectiveOpts = r;
+    }
+  }
+
+  // 2) Intento 1 (rango default o provisto)
+  await loadVentas(effectiveOpts);
+
+  setReady();
+  updateCalendarVisibility();
+  applyFilters();
+
+  // Load stock + ranking in background
+  loadStockCritico().catch(()=>{});
+  loadRankingTable().catch(()=>{});
+
+} catch (err) {
+
+  // 3) Fallback: si no hay datos, ampliamos ventana a 30 días (una vez)
+  const msg = String(err?.message || err);
+  if (msg.includes('Sin datos de ventas')) {
+    try {
+      const r = effectiveOpts || await autoInitRange_();
+      if (r?.hasta) {
+        const desde2 = addDaysISO_(r.hasta, -30);
+        const ps = document.getElementById('periodSelect');
+        if (ps) ps.value = 'custom';
+        updateCalendarVisibility();
+
+        // actualizar inputs
+        const inpD = document.getElementById('desde');
+        const inpH = document.getElementById('hasta');
+        if (inpD) inpD.value = desde2;
+        if (inpH) inpH.value = r.hasta;
+
+        customStart = new Date(desde2 + 'T00:00:00');
+        customEnd   = new Date(r.hasta + 'T00:00:00');
+
+        await loadVentas({ desde: desde2, hasta: r.hasta });
+
         setReady();
         updateCalendarVisibility();
         applyFilters();
 
-        // Load stock + ranking in background
         loadStockCritico().catch(()=>{});
         loadRankingTable().catch(()=>{});
-      } catch (err) {
-        setError(err.message || String(err));
-      } finally {
         btn.classList.remove('loading');
+        return;
       }
-    }
+    } catch(_) {}
+  }
+
+  setError(msg);
+
+} finally {
+  btn.classList.remove('loading');
+}
 
     // =========================================================================
     // FILTERS & CALCS
