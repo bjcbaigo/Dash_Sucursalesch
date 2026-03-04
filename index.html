@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CHEMES | Dashboard Comercial</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+
+    :root {
+      --bg-primary: #0a0a0f;
+      --bg-secondary: #12121a;
+      --bg-card: #1a1a24;
+      --bg-card-hover: #22222e;
+      --accent-primary: #00d4aa;
+      --accent-secondary: #7c3aed;
+      --accent-tertiary: #3b82f6;
+      --accent-warning: #f59e0b;
+      --accent-danger: #ef4444;
+      --text-primary: #ffffff;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --border-color: #27272a;
+      --gradient-1: linear-gradient(135deg, #00d4aa 0%, #00a884 100%);
+      --gradient-2: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+      --gradient-3: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      --gradient-4: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    .bg-pattern {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse at 20% 20%, rgba(0, 212, 170, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(124, 58, 237, 0.08) 0%, transparent 50%);
+    }
+
+    header {
+      position: relative;
+      z-index: 10;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-color);
+      backdrop-filter: blur(10px);
+      background: rgba(10, 10, 15, 0.8);
+    }
+
+    .logo { display: flex; align-items: center; gap: 0.75rem; }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--gradient-1);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .logo-text { font-size: 1.25rem; font-weight: 700; }
+    .logo-text span { color: var(--accent-primary); }
+
+    .header-right { display: flex; align-items: center; gap: 1rem; }
+
+    .last-update {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .last-update span { color: var(--accent-primary); }
+
+    .btn-reload {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.5rem 1rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 0.75rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .btn-reload:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+    .btn-reload.loading { pointer-events: none; opacity: 0.6; }
+    .btn-reload svg { width: 14px; height: 14px; }
+    .btn-reload.loading svg { animation: spin 1s linear infinite; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    main {
+      position: relative;
+      z-index: 10;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 1.5rem 2rem;
+    }
+
+    .loading-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 50vh;
+      gap: 1rem;
+    }
+
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border-color);
+      border-top-color: var(--accent-primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    .loading-text { color: var(--text-secondary); font-size: 0.85rem; }
+
+    .error-msg {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+      padding: 1rem 1.5rem;
+      border-radius: 10px;
+      text-align: center;
+      max-width: 900px;
+    }
+
+    /* Controls */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.0rem;
+      padding: 1rem;
+      background: var(--bg-card);
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      align-items: flex-end;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .control-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .control-select,
+    .control-input {
+      padding: 0.5rem 0.75rem;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.8rem;
+      min-width: 150px;
+    }
+
+    .control-select { cursor: pointer; }
+    .control-select:focus, .control-input:focus { outline: none; border-color: var(--accent-primary); }
+
+    .period-info {
+      margin-left: auto;
+      text-align: right;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .period-info .current { color: var(--accent-primary); font-weight: 600; }
+    .period-info .compare { color: var(--text-secondary); }
+
+    /* Date range row (calendar) */
+    .date-range-row {
+      display: none;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding: 1rem;
+      background: var(--bg-card);
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .btn-apply {
+      padding: 0.55rem 1rem;
+      background: var(--gradient-1);
+      border: 0;
+      border-radius: 10px;
+      color: #04110d;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .btn-apply:hover { filter: brightness(1.05); }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 1.25rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--kpi-gradient, var(--gradient-1));
+    }
+
+    .kpi-card.purple { --kpi-gradient: var(--gradient-2); }
+    .kpi-card.blue { --kpi-gradient: var(--gradient-3); }
+    .kpi-card.orange { --kpi-gradient: var(--gradient-4); }
+
+    .kpi-label { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.5rem; }
+
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-family: 'Space Mono', monospace;
+      margin-bottom: 0.5rem;
+    }
+
+    .kpi-compare {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.7rem;
+    }
+
+    .kpi-prev { color: var(--text-muted); }
+
+    .kpi-change {
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .kpi-change.up { background: rgba(0, 212, 170, 0.15); color: var(--accent-primary); }
+    .kpi-change.down { background: rgba(239, 68, 68, 0.15); color: var(--accent-danger); }
+
+    /* Charts */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 1.25rem;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .chart-title { font-size: 0.9rem; font-weight: 600; }
+
+    .chart-select {
+      padding: 0.35rem 0.6rem;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.7rem;
+    }
+
+    .chart-container { height: 280px; position: relative; }
+
+    /* Donut */
+    .donut-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .donut-svg-container {
+      position: relative;
+      width: 160px;
+      height: 160px;
+    }
+
+    .donut-svg-container svg { transform: rotate(-90deg); }
+
+    .donut-center {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .donut-center-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .donut-center-label { font-size: 0.6rem; color: var(--text-muted); }
+
+    .donut-legend { width: 100%; }
+
+    .legend-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.75rem;
+    }
+
+    .legend-item:last-child { border-bottom: none; }
+
+    .legend-left { display: flex; align-items: center; gap: 0.5rem; }
+
+    .legend-color { width: 10px; height: 10px; border-radius: 3px; }
+
+    .legend-name { color: var(--text-secondary); }
+
+    .legend-value { font-family: 'Space Mono', monospace; font-weight: 600; font-size: 0.7rem; }
+
+    /* Table cards */
+    .table-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .table-title { font-size: 0.9rem; font-weight: 600; }
+
+    .data-table { width: 100%; border-collapse: collapse; }
+
+    .data-table th {
+      text-align: left;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      background: var(--bg-secondary);
+    }
+
+    .data-table td {
+      padding: 0.75rem 1.25rem;
+      font-size: 0.8rem;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: top;
+    }
+
+    .data-table tr:hover td { background: var(--bg-card-hover); }
+    .data-table tr:last-child td { border-bottom: none; }
+
+    .channel-cell { display: flex; align-items: center; gap: 0.75rem; }
+
+    .channel-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.6rem;
+      color: #000;
+    }
+
+    .amount { font-family: 'Space Mono', monospace; font-weight: 600; }
+    .amount.positive { color: var(--accent-primary); }
+    .amount.negative { color: var(--accent-danger); }
+
+    .change-badge {
+      font-size: 0.7rem;
+      padding: 0.2rem 0.4rem;
+      border-radius: 4px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .change-badge.up { background: rgba(0, 212, 170, 0.15); color: var(--accent-primary); }
+    .change-badge.down { background: rgba(239, 68, 68, 0.15); color: var(--accent-danger); }
+
+    .muted { color: var(--text-muted); }
+
+    /* Channel colors */
+    .bg-ml { background: var(--gradient-1); }
+    .bg-web { background: var(--gradient-2); }
+    .bg-bna { background: var(--gradient-3); }
+    .bg-icbc { background: var(--gradient-4); }
+    .bg-clic { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); }
+    .bg-comafi { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); }
+    .bg-macro { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); }
+    .bg-other { background: linear-gradient(135deg, #71717a 0%, #52525b 100%); }
+
+    @media (max-width: 1200px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      header { flex-direction: column; gap: 1rem; padding: 1rem; }
+      main { padding: 1rem; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .controls-bar { flex-direction: column; align-items: stretch; }
+      .period-info { margin-left: 0; text-align: left; margin-top: 0.5rem; }
+      .date-range-row { flex-direction: column; align-items: stretch; }
+    }
+  
+  </style>
+</head>
+
+<body>
+  <div class="bg-pattern"></div>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">CH</div>
+      <div class="logo-text" id="hdrTitle">CHEMES <span>Sucursales</span></div>
+    </div>
+    <div class="header-right">
+      <div class="last-update">Datos al: <span id="lastUpdate">--</span></div>
+      <button class="btn-reload" id="btnReload" title="Actualizar">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div id="loadingScreen" class="loading-screen">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">Cargando datos...</div>
+    </div>
+
+    <div id="errorScreen" class="loading-screen" style="display:none;">
+      <div class="error-msg" id="errorMsg">Error</div>
+      <button class="btn-reload" id="btnRetry" style="margin-top:1rem;">Reintentar</button>
+    </div>
+
+    <div id="dashboard" style="display:none;">
+
+      <!-- Controls -->
+      <div class="controls-bar">
+        <div class="control-group">
+          <label class="control-label">Periodo</label>
+          <select class="control-select" id="periodSelect">
+            <option value="today">Hoy</option>
+            <option value="week">Esta Semana</option>
+            <option value="month" selected>Mes Actual</option>
+            <option value="lastmonth">Mes Anterior</option>
+            <option value="3months">Últimos 3 Meses</option>
+            <option value="6months">Últimos 6 Meses</option>
+            <option value="all">Todo</option>
+            <option value="custom">Rango (calendario)</option>
+          </select>
+        </div>
+
+        <div class="period-info">
+          <div class="current" id="periodLabel">--</div>
+          <div class="compare">vs <span id="compareLabel">--</span></div>
+        </div>
+      </div>
+
+      <!-- Calendar (solo para custom) -->
+      <div class="date-range-row" id="dateRangeRow">
+        <div class="control-group">
+          <label class="control-label">Desde</label>
+          <input class="control-input" type="date" id="desde">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Hasta</label>
+          <input class="control-input" type="date" id="hasta">
+        </div>
+        <button class="btn-apply" id="btnAplicar">Aplicar</button>
+        <div class="muted" style="font-size:0.75rem; margin-left:auto;">
+          Nota: el rango es día calendario (incluye Desde y Hasta).
+        </div>
+      </div>
+
+      <!-- KPIs (estilo captura) -->
+      <div class="kpi-grid" style="grid-template-columns: repeat(5, 1fr);" id="kpiRow">
+        <div class="kpi-card">
+          <div class="kpi-label" id="lblSales">VENTAS NETAS · SUCURSAL</div>
+          <div class="kpi-value" id="kpiSales">$0</div>
+          <div class="kpi-compare">
+            <span class="kpi-prev">Ant: <span id="kpiSalesPrev">$0</span></span>
+            <span class="kpi-change" id="kpiSalesChange">0%</span>
+          </div>
+        </div>
+
+        <div class="kpi-card purple">
+          <div class="kpi-label">COMPROBANTES</div>
+          <div class="kpi-value" id="kpiDocs">0</div>
+          <div class="kpi-compare">
+            <span class="kpi-prev">Ticket: <span id="kpiTicket">$0</span></span>
+          </div>
+        </div>
+
+        <div class="kpi-card blue">
+          <div class="kpi-label">UNIDADES VENDIDAS</div>
+          <div class="kpi-value" id="kpiUnits">0</div>
+          <div class="kpi-compare">
+            <span class="kpi-prev">Ant: <span id="kpiUnitsPrev">0</span></span>
+            <span class="kpi-change" id="kpiUnitsChange">0%</span>
+          </div>
+        </div>
+
+        <div class="kpi-card orange">
+          <div class="kpi-label">GARANTÍAS</div>
+          <div class="kpi-value" id="kpiGar">0</div>
+          <div class="kpi-compare">
+            <span class="kpi-prev">Importe: <span id="kpiGarImp">$0</span></span>
+          </div>
+        </div>
+
+        <div class="kpi-card" style="--kpi-gradient: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);">
+          <div class="kpi-label">PÓLIZAS</div>
+          <div class="kpi-value" id="kpiPol">0</div>
+          <div class="kpi-compare">
+            <span class="kpi-prev">Importe: <span id="kpiPolImp">$0</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3 class="chart-title" id="ttlEvo">Evolución de Ventas · Sucursal</h3>
+              <div class="muted" style="font-size:0.75rem;" id="ttlEvoSub">—</div>
+            </div>
+            <select class="chart-select" id="groupSelect">
+              <option value="daily">Diario</option>
+              <option value="weekly">Semanal</option>
+              <option value="monthly" selected>Mensual</option>
+            </select>
+          </div>
+          <div class="chart-container">
+            <canvas id="evolutionChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3 class="chart-title">Mix (Ventas / GAR / POL)</h3>
+          </div>
+          <div class="donut-wrapper">
+            <div class="donut-svg-container">
+              <svg width="160" height="160" viewBox="0 0 160 160" id="donutSvg"></svg>
+              <div class="donut-center">
+                <div class="donut-center-value" id="donutValue">$0</div>
+                <div class="donut-center-label">total</div>
+              </div>
+            </div>
+            <div class="donut-legend" id="donutLegend"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stock Crítico (gerencial) -->
+      <div class="table-card" id="stockCard">
+        <div class="table-header">
+          <h3 class="table-title">Stock Crítico</h3>
+          <div class="muted" style="font-size:0.75rem;">
+            Refresco: <span id="stkRef">--</span>
+          </div>
+        </div>
+        <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color); display:grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;" id="stkKpis">
+          <div>
+            <div class="control-label">SKUs en quiebre</div>
+            <div class="kpi-value" style="font-size:1.4rem" id="stkQuiebre">0</div>
+          </div>
+          <div>
+            <div class="control-label">Quiebre severo (≤ 0)</div>
+            <div class="kpi-value" style="font-size:1.4rem" id="stkSevero">0</div>
+          </div>
+          <div>
+            <div class="control-label">Por cobertura (≤ 7 días)</div>
+            <div class="kpi-value" style="font-size:1.4rem" id="stkCob">0</div>
+          </div>
+          <div>
+            <div class="control-label">Inconsistentes</div>
+            <div class="kpi-value" style="font-size:1.4rem" id="stkInc">0</div>
+          </div>
+        </div>
+
+        <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color); display:grid; grid-template-columns: repeat(5, 1fr); gap: .75rem;">
+          <div class="muted" style="font-size:0.75rem;">
+            <div style="font-weight:700; color: var(--accent-danger);">Rojo</div>
+            <div id="stkBandRojo" class="amount">0</div>
+            <div class="muted">≤ 0</div>
+          </div>
+          <div class="muted" style="font-size:0.75rem;">
+            <div style="font-weight:700; color: var(--accent-warning);">Naranja</div>
+            <div id="stkBandNaranja" class="amount">0</div>
+            <div class="muted">≤ 7</div>
+          </div>
+          <div class="muted" style="font-size:0.75rem;">
+            <div style="font-weight:700; color: #facc15;">Amarillo</div>
+            <div id="stkBandAmarillo" class="amount">0</div>
+            <div class="muted">≤ 14</div>
+          </div>
+          <div class="muted" style="font-size:0.75rem;">
+            <div style="font-weight:700; color: #22c55e;">Verde</div>
+            <div id="stkBandVerde" class="amount">0</div>
+            <div class="muted">&gt; 14</div>
+          </div>
+          <div class="muted" style="font-size:0.75rem;">
+            <div style="font-weight:700; color: var(--text-muted);">Gris</div>
+            <div id="stkBandGris" class="amount">0</div>
+            <div class="muted">sin rotación</div>
+          </div>
+        </div>
+
+        <div class="table-header" style="border-bottom:none;">
+          <h3 class="table-title">Top 10 quiebres</h3>
+          <label class="muted" style="display:flex; align-items:center; gap:.5rem; font-size:.75rem;">
+            <input type="checkbox" id="stkOnlyRot">
+            Solo con rotación (unid ≥ 2)
+          </label>
+        </div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Descripción</th>
+              <th>Disp.</th>
+              <th>Unid 30d</th>
+              <th>Cobertura</th>
+              <th>Flags</th>
+            </tr>
+          </thead>
+          <tbody id="stkTopBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Ranking (desde API ranking_articulos.csv) -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">Top Artículos (SKU)</h3>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <select class="chart-select" id="rankSort">
+              <option value="importe">Mayor Importe</option>
+              <option value="unidades">Mayor Unidades</option>
+            </select>
+            <select class="chart-select" id="rankTopN">
+              <option value="10" selected>Top 10</option>
+              <option value="25">Top 25</option>
+              <option value="50">Top 50</option>
+            </select>
+          </div>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Descripción</th>
+              <th>Unidades</th>
+              <th>Importe</th>
+            </tr>
+          </thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // MODO SUCURSAL (token)
+    // =========================================================================
+    const URLP = new URLSearchParams(location.search);
+    const BR_SUC = (URLP.get('suc') || URLP.get('sucursal') || '').trim();
+    const BR_TOK = (URLP.get('t') || URLP.get('token') || '').trim();
+    const BR_MODE = !!BR_TOK; // token define acceso; sucursal se fuerza server-side
+
+    // =========================================================================
+    // CONFIG API
+    // =========================================================================
+    const API_BASE = "https://script.google.com/macros/s/AKfycbyjYTg8yYphbNjROMbP-fZeFTAYoK5uNX9tqSodKJR-y1iGI5nTe57WeoWKGQly5BrPDA/exec";
+
+    // =========================================================================
+    // JSONP helpers
+    // =========================================================================
+    function qs(params) {
+      // En modo sucursal: siempre mandamos token; sucursal es opcional (el server la fuerza por token)
+      if (BR_MODE) {
+        params = Object.assign({}, params, { t: BR_TOK });
+        if (BR_SUC) params.sucursal = BR_SUC;
+      }
+      return Object.keys(params)
+        .filter(k => params[k] !== undefined && params[k] !== null && params[k] !== '')
+        .map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
+        .join('&');
+    }
+
+    function jsonp(url, callbackName) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        const timeout = setTimeout(() => { cleanup(); reject(new Error('Timeout JSONP')); }, 30000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        }
+
+        window[callbackName] = (payload) => { cleanup(); resolve(payload); };
+        script.onerror = () => { cleanup(); reject(new Error('Error cargando JSONP')); };
+
+        script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + callbackName;
+        document.body.appendChild(script);
+      });
+    }
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    let rawData = [];
+    let filteredData = [];
+    let compareData = [];
+    let evolutionChart = null;
+    let maxDataDate = null;
+    let customStart = null;
+    let customEnd = null;
+
+    const COLORS = ['#00d4aa', '#7c3aed', '#3b82f6', '#f59e0b', '#ef4444'];
+
+    // =========================================================================
+    // UTILS
+    // =========================================================================
+    function formatCurrency(v) {
+      const abs = Math.abs(v);
+      if (abs >= 1e6) return (v < 0 ? '-' : '') + '$' + (abs / 1e6).toFixed(1) + 'M';
+      if (abs >= 1e3) return (v < 0 ? '-' : '') + '$' + (abs / 1e3).toFixed(1) + 'K';
+      return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(v);
+    }
+    function formatNumber(v) {
+      return new Intl.NumberFormat('es-AR').format(Math.round(v));
+    }
+    function calcChange(curr, prev) {
+      if (!prev || prev === 0) return curr > 0 ? 100 : 0;
+      return ((curr - prev) / Math.abs(prev)) * 100;
+    }
+
+    // =========================================================================
+    // DATE RANGES - Usa la fecha mas reciente de los datos como referencia
+    // =========================================================================
+    function getDateRange(period) {
+      const now = maxDataDate || new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      switch (period) {
+        case 'today':
+          return { start: today, end: new Date(today.getTime() + 86400000), label: 'Hoy (' + today.toLocaleDateString('es-AR') + ')' };
+        case 'week': {
+          const dow = today.getDay();
+          const mon = new Date(today);
+          mon.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
+          return { start: mon, end: new Date(today.getTime() + 86400000), label: 'Semana del ' + mon.toLocaleDateString('es-AR') };
+        }
+        case 'month':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth(), 1),
+            end: new Date(today.getTime() + 86400000),
+            label: now.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
+          };
+        case 'lastmonth':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth() - 1, 1),
+            end: new Date(now.getFullYear(), now.getMonth(), 1),
+            label: new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
+          };
+        case '3months':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth() - 2, 1),
+            end: new Date(today.getTime() + 86400000),
+            label: 'Últimos 3 Meses'
+          };
+        case '6months':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth() - 5, 1),
+            end: new Date(today.getTime() + 86400000),
+            label: 'Últimos 6 Meses'
+          };
+        case 'custom': {
+          if (!customStart || !customEnd) return { start: null, end: null, label: 'Rango (sin definir)' };
+          const start = new Date(customStart.getFullYear(), customStart.getMonth(), customStart.getDate());
+          const endInc = new Date(customEnd.getFullYear(), customEnd.getMonth(), customEnd.getDate());
+          const endExcl = new Date(endInc.getTime() + 86400000);
+          return { start, end: endExcl, label: 'Rango: ' + start.toLocaleDateString('es-AR') + ' a ' + endInc.toLocaleDateString('es-AR') };
+        }
+        default:
+          return { start: null, end: null, label: 'Todo el periodo' };
+      }
+    }
+
+    function getCompareRange(period) {
+      const now = maxDataDate || new Date();
+      switch (period) {
+        case 'month':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth() - 1, 1),
+            end: new Date(now.getFullYear(), now.getMonth(), 1),
+            label: new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
+          };
+        case 'lastmonth':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth() - 2, 1),
+            end: new Date(now.getFullYear(), now.getMonth() - 1, 1),
+            label: new Date(now.getFullYear(), now.getMonth() - 2, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
+          };
+        case '3months':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth() - 5, 1),
+            end: new Date(now.getFullYear(), now.getMonth() - 2, 1),
+            label: '3 meses anteriores'
+          };
+        case '6months':
+          return {
+            start: new Date(now.getFullYear(), now.getMonth() - 11, 1),
+            end: new Date(now.getFullYear(), now.getMonth() - 5, 1),
+            label: '6 meses anteriores'
+          };
+        case 'custom': {
+          if (!customStart || !customEnd) return { start: null, end: null, label: 'N/A' };
+          const start = new Date(customStart.getFullYear(), customStart.getMonth(), customStart.getDate());
+          const endInc = new Date(customEnd.getFullYear(), customEnd.getMonth(), customEnd.getDate());
+          const endExcl = new Date(endInc.getTime() + 86400000);
+          const duration = endExcl.getTime() - start.getTime();
+          return { start: new Date(start.getTime() - duration), end: start, label: 'Periodo anterior' };
+        }
+        default: {
+          const { start, end } = getDateRange(period);
+          if (!start) return { start: null, end: null, label: 'N/A' };
+          const duration = end.getTime() - start.getTime();
+          return { start: new Date(start.getTime() - duration), end: start, label: 'Periodo anterior' };
+        }
+      }
+    }
+
+    function filterByRange(data, range) {
+      if (!range.start) return data;
+      return data.filter(r => r.fecha >= range.start && r.fecha < range.end);
+    }
+
+    // =========================================================================
+    // UI
+    // =========================================================================
+    function setLoading() {
+      document.getElementById('loadingScreen').style.display = 'flex';
+      document.getElementById('errorScreen').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'none';
+    }
+
+    function setError(msg) {
+      document.getElementById('loadingScreen').style.display = 'none';
+      document.getElementById('errorScreen').style.display = 'flex';
+      document.getElementById('dashboard').style.display = 'none';
+      document.getElementById('errorMsg').textContent = msg;
+    }
+
+    function setReady() {
+      document.getElementById('loadingScreen').style.display = 'none';
+      document.getElementById('errorScreen').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+    }
+
+    function updateCalendarVisibility() {
+      const period = document.getElementById('periodSelect').value;
+      document.getElementById('dateRangeRow').style.display = (period === 'custom') ? 'flex' : 'none';
+    }
+
+    // =========================================================================
+    // DATA LOADING
+    // =========================================================================
+    async function loadVentas(opts) {
+      const desde = opts && opts.desde ? opts.desde : '';
+      const hasta = opts && opts.hasta ? opts.hasta : '';
+      const url = API_BASE + '?' + qs({ api: 'ventas', desde, hasta });
+      const payload = await jsonp(url, '__cbVentas_' + Date.now());
+      if (!payload || payload.error) throw new Error(payload && payload.message ? payload.message : 'Error del servidor');
+      if (!payload.data || !payload.data.length) throw new Error('Sin datos de ventas para el período seleccionado');
+
+      rawData = payload.data.map(r => {
+        const d = parseISODate_(r.fecha);
+        return {
+          fecha: d,
+          tipo: String(r.tipo || '').toUpperCase().trim(), // FAC / NC / GAR / POL
+          nroComprobante: String(r.nroComprobante || ''),
+          sucursal: String(r.sucursal || ''),
+          vendedor: String(r.vendedor || ''),
+          sku: String(r.sku || ''),
+          descripcion: String(r.descripcion || ''),
+          cantidad: Number(r.cantidad) || 0,
+          total: Number(r.total) || 0
+        };
+      }).filter(x => x.fecha);
+
+      if (!rawData.length) throw new Error('Fechas inválidas. Revisar formato ISO en ventas.');
+
+      maxDataDate = rawData.reduce((m, r) => r.fecha > m ? r.fecha : m, rawData[0].fecha);
+
+      // Header info
+      document.getElementById('lastUpdate').textContent = maxDataDate.toLocaleDateString('es-AR');
+
+      // Ajuste de títulos en modo sucursal
+      if (BR_MODE) {
+        const suc = (BR_SUC || rawData[0].sucursal || 'Sucursal');
+        document.getElementById('hdrTitle').innerHTML = 'CHEMES <span>' + esc_(suc) + '</span>';
+        document.getElementById('lblSales').textContent = 'VENTAS NETAS · SUCURSAL';
+        document.getElementById('ttlEvo').textContent = 'Evolución de Ventas · Sucursal';
+        document.getElementById('ttlEvoSub').textContent = maxDataDate.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+      } else {
+        document.getElementById('ttlEvoSub').textContent = maxDataDate.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+      }
+    }
+
+    async function loadRanking() {
+      const url = API_BASE + '?' + qs({ api: 'ranking' });
+      const payload = await jsonp(url, '__cbRank_' + Date.now());
+      if (!payload || payload.error) throw new Error(payload && payload.message ? payload.message : 'Error ranking');
+      return payload.data || [];
+    }
+
+    async function loadStock() {
+      const url = API_BASE + '?' + qs({ api: 'stock' });
+      const payload = await jsonp(url, '__cbStock_' + Date.now());
+      if (!payload || payload.error) throw new Error(payload && payload.message ? payload.message : 'Error stock');
+      return payload;
+    }
+
+    async function loadAll(opts) {
+      const btn = document.getElementById('btnReload');
+      btn.classList.add('loading');
+      setLoading();
+
+      try {
+        await loadVentas(opts || null);
+        setReady();
+        updateCalendarVisibility();
+        applyFilters();
+
+        // Load stock + ranking in background
+        loadStockCritico().catch(()=>{});
+        loadRankingTable().catch(()=>{});
+      } catch (err) {
+        setError(err.message || String(err));
+      } finally {
+        btn.classList.remove('loading');
+      }
+    }
+
+    // =========================================================================
+    // FILTERS & CALCS
+    // =========================================================================
+    function applyFilters() {
+      const period = document.getElementById('periodSelect').value;
+      const mainRange = getDateRange(period);
+      const compRange = getCompareRange(period);
+
+      document.getElementById('periodLabel').textContent = mainRange.label;
+      document.getElementById('compareLabel').textContent = compRange.label;
+
+      filteredData = filterByRange(rawData, mainRange);
+      compareData  = filterByRange(rawData, compRange);
+
+      updateDashboard();
+    }
+
+    function calcMetrics(data) {
+      let importe = 0, unidades = 0;
+      const docs = new Set();
+      let garCnt = 0, polCnt = 0, garImp = 0, polImp = 0;
+
+      data.forEach(r => {
+        // neto: sumamos total tal cual venga (NC suele venir negativo)
+        if (r.tipo === 'FAC' || r.tipo === 'NC') {
+          importe += r.total;
+        }
+        if (r.tipo === 'FAC') {
+          unidades += Math.abs(r.cantidad);
+          docs.add(r.nroComprobante);
+        }
+        if (r.tipo === 'GAR') { garCnt += Math.abs(r.cantidad) || 1; garImp += r.total; }
+        if (r.tipo === 'POL') { polCnt += Math.abs(r.cantidad) || 1; polImp += r.total; }
+      });
+
+      const numDocs = docs.size;
+      const ticket = numDocs > 0 ? importe / numDocs : 0;
+
+      return { importe, unidades, numDocs, ticket, garCnt, polCnt, garImp, polImp };
+    }
+
+    // =========================================================================
+    // UPDATE UI
+    // =========================================================================
+    function updateDashboard() {
+      updateKPIs();
+      updateChart();
+      updateDonut();
+    }
+
+    function updateKPIs() {
+      const curr = calcMetrics(filteredData);
+      const prev = calcMetrics(compareData);
+
+      // Ventas
+      document.getElementById('kpiSales').textContent = formatCurrency(curr.importe);
+      document.getElementById('kpiSalesPrev').textContent = formatCurrency(prev.importe);
+      const pct = calcChange(curr.importe, prev.importe);
+      const el = document.getElementById('kpiSalesChange');
+      el.textContent = (pct >= 0 ? '+' : '') + Math.round(pct) + '%';
+      el.className = 'kpi-change ' + (pct >= 0 ? 'up' : 'down');
+
+      // Docs + Ticket
+      document.getElementById('kpiDocs').textContent = formatNumber(curr.numDocs);
+      document.getElementById('kpiTicket').textContent = formatCurrency(curr.ticket);
+
+      // Unidades
+      document.getElementById('kpiUnits').textContent = formatNumber(curr.unidades);
+      document.getElementById('kpiUnitsPrev').textContent = formatNumber(prev.unidades);
+      const pctU = calcChange(curr.unidades, prev.unidades);
+      const elU = document.getElementById('kpiUnitsChange');
+      elU.textContent = (pctU >= 0 ? '+' : '') + Math.round(pctU) + '%';
+      elU.className = 'kpi-change ' + (pctU >= 0 ? 'up' : 'down');
+
+      // GAR/POL
+      document.getElementById('kpiGar').textContent = formatNumber(curr.garCnt);
+      document.getElementById('kpiPol').textContent = formatNumber(curr.polCnt);
+      document.getElementById('kpiGarImp').textContent = formatCurrency(curr.garImp);
+      document.getElementById('kpiPolImp').textContent = formatCurrency(curr.polImp);
+    }
+
+    function updateChart() {
+      const group = document.getElementById('groupSelect').value;
+      const grouped = {};
+
+      filteredData.forEach(r => {
+        if (r.tipo !== 'FAC') return;
+        const key = getGroupKey(r.fecha, group);
+        grouped[key] = (grouped[key] || 0) + r.total;
+      });
+
+      const labels = Object.keys(grouped).sort();
+      const values = labels.map(k => grouped[k]);
+
+      const ctx = document.getElementById('evolutionChart').getContext('2d');
+      if (evolutionChart) evolutionChart.destroy();
+
+      evolutionChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels.map(l => formatGroupLabel(l, group)),
+          datasets: [{
+            data: values,
+            backgroundColor: 'rgba(0, 212, 170, 0.85)',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#71717a', maxRotation: 45 } },
+            y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#71717a', callback: v => formatCurrency(v) } }
+          }
+        }
+      });
+    }
+
+    function getGroupKey(date, group) {
+      if (group === 'monthly') return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+      if (group === 'weekly') {
+        const d = new Date(date);
+        d.setDate(d.getDate() - d.getDay());
+        return d.toISOString().split('T')[0];
+      }
+      return date.toISOString().split('T')[0];
+    }
+
+    function formatGroupLabel(key, group) {
+      if (group === 'monthly') {
+        const [y, m] = key.split('-');
+        return new Date(y, m - 1).toLocaleDateString('es-AR', { month: 'short' });
+      }
+      return new Date(key).toLocaleDateString('es-AR', { day: '2-digit', month: 'short' });
+    }
+
+    function updateDonut() {
+      const m = calcMetrics(filteredData);
+
+      const parts = [
+        { name: 'Ventas', value: Math.max(0, m.importe), color: COLORS[0] },
+        { name: 'Garantías', value: Math.max(0, m.garImp), color: COLORS[3] },
+        { name: 'Pólizas', value: Math.max(0, m.polImp), color: '#22c55e' }
+      ].filter(p => p.value > 0);
+
+      const total = parts.reduce((a,p) => a + p.value, 0);
+      document.getElementById('donutValue').textContent = formatCurrency(total);
+
+      const svg = document.getElementById('donutSvg');
+      svg.innerHTML = '<circle cx="80" cy="80" r="55" fill="none" stroke="#27272a" stroke-width="22"/>';
+      let offset = 0;
+      const circ = 2 * Math.PI * 55;
+
+      parts.forEach((p) => {
+        const pct = total > 0 ? (p.value / total) : 0;
+        const dash = pct * circ;
+
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', '80');
+        circle.setAttribute('cy', '80');
+        circle.setAttribute('r', '55');
+        circle.setAttribute('fill', 'none');
+        circle.setAttribute('stroke', p.color);
+        circle.setAttribute('stroke-width', '22');
+        circle.setAttribute('stroke-dasharray', `${dash} ${circ}`);
+        circle.setAttribute('stroke-dashoffset', -offset);
+        svg.appendChild(circle);
+
+        offset += dash;
+      });
+
+      const legend = document.getElementById('donutLegend');
+      legend.innerHTML = parts.map(p => `
+        <div class="legend-item">
+          <div class="legend-left">
+            <div class="legend-color" style="background:${p.color}"></div>
+            <span class="legend-name">${esc_(p.name)}</span>
+          </div>
+          <span class="legend-value">${formatCurrency(p.value)}</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // STOCK CRITICO (Opción 1)
+    // =========================================================================
+    function fmt2(v) {
+      const n = Number(v);
+      if (!isFinite(n)) return '—';
+      return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(n);
+    }
+
+    async function loadStockCritico() {
+      const tbody = document.getElementById('stkTopBody');
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">Cargando…</td></tr>`;
+
+      const payload = await loadStock();
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+
+      document.getElementById('stkRef').textContent = payload.fecha_refresco || '--';
+
+      // KPIs (sobre quiebres)
+      const quiebres = rows.filter(r => Number(r.flag_quiebre) === 1);
+      const totalQuiebre = quiebres.length;
+      const inconsist = rows.filter(r => Number(r.flag_inconsistente) === 1).length;
+      const severo = rows.filter(r => Number(r.stock_disponible) <= 0).length;
+      const porCob = rows.filter(r => Number(r.stock_disponible) > 0 && (r.cobertura_dias != null) && Number(r.cobertura_dias) <= 7).length;
+
+      document.getElementById('stkQuiebre').textContent = formatNumber(totalQuiebre);
+      document.getElementById('stkInc').textContent = formatNumber(inconsist);
+      document.getElementById('stkSevero').textContent = formatNumber(severo);
+      document.getElementById('stkCob').textContent = formatNumber(porCob);
+
+      // Semáforo (sobre universo del CSV)
+      const bands = { rojo:0, naranja:0, amarillo:0, verde:0, gris:0 };
+      rows.forEach(r => {
+        const u30 = Number(r.unidades_30d || 0);
+        const sd  = Number(r.stock_disponible || 0);
+        const cov = (r.cobertura_dias == null ? null : Number(r.cobertura_dias));
+        if (u30 === 0) bands.gris++;
+        else if (sd <= 0) bands.rojo++;
+        else if (cov !== null && cov <= 7) bands.naranja++;
+        else if (cov !== null && cov <= 14) bands.amarillo++;
+        else bands.verde++;
+      });
+      document.getElementById('stkBandRojo').textContent = formatNumber(bands.rojo);
+      document.getElementById('stkBandNaranja').textContent = formatNumber(bands.naranja);
+      document.getElementById('stkBandAmarillo').textContent = formatNumber(bands.amarillo);
+      document.getElementById('stkBandVerde').textContent = formatNumber(bands.verde);
+      document.getElementById('stkBandGris').textContent = formatNumber(bands.gris);
+
+      const onlyRot = document.getElementById('stkOnlyRot');
+
+      function renderTop() {
+        const filterRot = onlyRot.checked;
+        let list = quiebres.slice();
+
+        if (filterRot) list = list.filter(r => Number(r.unidades_30d || 0) >= 2);
+
+        // Orden: cobertura asc (null al final), unidades_30d desc
+        list.sort((a,b) => {
+          const ac = (a.cobertura_dias == null ? Number.POSITIVE_INFINITY : Number(a.cobertura_dias));
+          const bc = (b.cobertura_dias == null ? Number.POSITIVE_INFINITY : Number(b.cobertura_dias));
+          if (ac !== bc) return ac - bc;
+          return Number(b.unidades_30d||0) - Number(a.unidades_30d||0);
+        });
+
+        const top = list.slice(0, 10);
+        if (!top.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="muted">Sin resultados.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = top.map(r => {
+          const flags = [
+            Number(r.flag_quiebre) === 1 ? 'Q' : '',
+            Number(r.flag_inconsistente) === 1 ? 'INC' : ''
+          ].filter(Boolean).join(' · ') || '—';
+
+          const cov = (r.cobertura_dias == null) ? '—' : fmt2(r.cobertura_dias);
+          const desc = (r.descripcion || '').substring(0, 90);
+
+          return `
+            <tr>
+              <td><span class="amount">${esc_(r.sku)}</span></td>
+              <td>${esc_(desc)}</td>
+              <td><span class="amount negative">${fmt2(r.stock_disponible)}</span></td>
+              <td>${formatNumber(r.unidades_30d || 0)}</td>
+              <td>${cov}</td>
+              <td><span class="change-badge down">${esc_(flags)}</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      onlyRot.onchange = renderTop;
+      renderTop();
+    }
+
+    // =========================================================================
+    // RANKING (desde API)
+    // =========================================================================
+    async function loadRankingTable() {
+      const sort = document.getElementById('rankSort').value;
+      const topN = parseInt(document.getElementById('rankTopN').value, 10) || 10;
+      const tbody = document.getElementById('rankBody');
+      tbody.innerHTML = `<tr><td colspan="4" class="muted">Cargando…</td></tr>`;
+
+      const rows = await loadRanking();
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted">Sin datos de ranking.</td></tr>`;
+        return;
+      }
+
+      const list = rows.map(r => ({
+        sku: r.sku,
+        descripcion: r.descripcion || '',
+        unidades: Number(r.unidades || r.cantidad || 0),
+        importe: Number(r.importe || 0)
+      }));
+
+      if (sort === 'unidades') list.sort((a,b) => b.unidades - a.unidades);
+      else list.sort((a,b) => b.importe - a.importe);
+
+      const top = list.slice(0, topN);
+      tbody.innerHTML = top.map(r => `
+        <tr>
+          <td><span class="amount">${esc_(r.sku)}</span></td>
+          <td>${esc_((r.descripcion||'').substring(0, 80))}</td>
+          <td>${formatNumber(r.unidades)}</td>
+          <td><span class="amount positive">${formatCurrency(r.importe)}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // EVENTS
+    // =========================================================================
+    document.getElementById('btnReload').addEventListener('click', () => loadAll());
+    document.getElementById('btnRetry').addEventListener('click', () => loadAll());
+
+    document.getElementById('periodSelect').addEventListener('change', () => {
+      updateCalendarVisibility();
+      applyFilters();
+    });
+
+    document.getElementById('groupSelect').addEventListener('change', updateChart);
+    document.getElementById('rankSort').addEventListener('change', () => loadRankingTable().catch(()=>{}));
+    document.getElementById('rankTopN').addEventListener('change', () => loadRankingTable().catch(()=>{}));
+
+    document.getElementById('btnAplicar').addEventListener('click', async () => {
+      const desde = document.getElementById('desde').value; // yyyy-mm-dd
+      const hasta = document.getElementById('hasta').value; // yyyy-mm-dd
+
+      if (!desde || !hasta) { alert('Completar Desde y Hasta'); return; }
+      if (desde > hasta) { alert('Rango inválido: Desde > Hasta'); return; }
+
+      customStart = new Date(desde + 'T00:00:00');
+      customEnd   = new Date(hasta + 'T00:00:00');
+
+      await loadAll({ desde, hasta });
+      document.getElementById('periodSelect').value = 'custom';
+      updateCalendarVisibility();
+      applyFilters();
+    });
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      if (!BR_MODE) {
+        // Si querés permitir modo "dirección" sin token, poné REQUIRE_TOKEN_WHEN_SUCURSAL=false en Apps Script.
+        // Acá igual dejamos funcionar sin token para pruebas locales.
+      }
+      updateCalendarVisibility();
+      loadAll();
+    });
+
+    // =========================================================================
+    // Helpers locales
+    // =========================================================================
+    function parseISODate_(s) {
+      if (!s) return null;
+      // "YYYY-MM-DD"
+      const m = String(s).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return isNaN(d) ? null : d;
+    }
+    function esc_(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+  </script>
+</body>
+</html>
