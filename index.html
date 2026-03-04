@@ -412,20 +412,6 @@
     .data-table tr:hover td { background: var(--bg-card-hover); }
     .data-table tr:last-child td { border-bottom: none; }
 
-    .channel-cell { display: flex; align-items: center; gap: 0.75rem; }
-
-    .channel-avatar {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 600;
-      font-size: 0.6rem;
-      color: #000;
-    }
-
     .amount { font-family: 'Space Mono', monospace; font-weight: 600; }
     .amount.positive { color: var(--accent-primary); }
     .amount.negative { color: var(--accent-danger); }
@@ -443,16 +429,6 @@
 
     .muted { color: var(--text-muted); }
 
-    /* Channel colors */
-    .bg-ml { background: var(--gradient-1); }
-    .bg-web { background: var(--gradient-2); }
-    .bg-bna { background: var(--gradient-3); }
-    .bg-icbc { background: var(--gradient-4); }
-    .bg-clic { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); }
-    .bg-comafi { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); }
-    .bg-macro { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); }
-    .bg-other { background: linear-gradient(135deg, #71717a 0%, #52525b 100%); }
-
     @media (max-width: 1200px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .charts-grid { grid-template-columns: 1fr; }
@@ -466,7 +442,7 @@
       .period-info { margin-left: 0; text-align: left; margin-top: 0.5rem; }
       .date-range-row { flex-direction: column; align-items: stretch; }
     }
-  
+
   </style>
 </head>
 
@@ -509,12 +485,12 @@
           <select class="control-select" id="periodSelect">
             <option value="today">Hoy</option>
             <option value="week">Esta Semana</option>
-            <option value="month" selected>Mes Actual</option>
+            <option value="month">Mes Actual</option>
             <option value="lastmonth">Mes Anterior</option>
             <option value="3months">Últimos 3 Meses</option>
             <option value="6months">Últimos 6 Meses</option>
             <option value="all">Todo</option>
-            <option value="custom">Rango (calendario)</option>
+            <option value="custom" selected>Rango (calendario)</option>
           </select>
         </div>
 
@@ -540,7 +516,7 @@
         </div>
       </div>
 
-      <!-- KPIs (estilo captura) -->
+      <!-- KPIs -->
       <div class="kpi-grid" style="grid-template-columns: repeat(5, 1fr);" id="kpiRow">
         <div class="kpi-card">
           <div class="kpi-label" id="lblSales">VENTAS NETAS · SUCURSAL</div>
@@ -621,7 +597,7 @@
         </div>
       </div>
 
-      <!-- Stock Crítico (gerencial) -->
+      <!-- Stock Crítico -->
       <div class="table-card" id="stockCard">
         <div class="table-header">
           <h3 class="table-title">Stock Crítico</h3>
@@ -699,7 +675,7 @@
         </table>
       </div>
 
-      <!-- Ranking (desde API ranking_articulos.csv) -->
+      <!-- Ranking -->
       <div class="table-card">
         <div class="table-header">
           <h3 class="table-title">Top Artículos (SKU)</h3>
@@ -738,10 +714,10 @@
     const URLP = new URLSearchParams(location.search);
     const BR_SUC = (URLP.get('suc') || URLP.get('sucursal') || '').trim();
     const BR_TOK = (URLP.get('t') || URLP.get('token') || '').trim();
-    const BR_MODE = !!BR_TOK; // token define acceso; sucursal se fuerza server-side
+    const BR_MODE = !!BR_TOK;
 
     // =========================================================================
-    // CONFIG API
+    // CONFIG API (fija)
     // =========================================================================
     const API_BASE = "https://script.google.com/macros/s/AKfycbyjYTg8yYphbNjROMbP-fZeFTAYoK5uNX9tqSodKJR-y1iGI5nTe57WeoWKGQly5BrPDA/exec";
 
@@ -749,7 +725,6 @@
     // JSONP helpers
     // =========================================================================
     function qs(params) {
-      // En modo sucursal: siempre mandamos token; sucursal es opcional (el server la fuerza por token)
       if (BR_MODE) {
         params = Object.assign({}, params, { t: BR_TOK });
         if (BR_SUC) params.sucursal = BR_SUC;
@@ -808,51 +783,52 @@
       if (!prev || prev === 0) return curr > 0 ? 100 : 0;
       return ((curr - prev) / Math.abs(prev)) * 100;
     }
-// ===== AUTO-RANGO (health) =====
-function isoFromHealthMod_(isoDt) {
-  // "2026-03-03T19:41:57.523Z" -> "2026-03-03"
-  const m = String(isoDt || '').match(/^(\d{4}-\d{2}-\d{2})/);
-  return m ? m[1] : null;
-}
 
-function addDaysISO_(isoDate, days) {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + Number(days || 0));
-  const yyyy = dt.getFullYear();
-  const mm = String(dt.getMonth() + 1).padStart(2, "0");
-  const dd = String(dt.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
+    // ===== AUTO-RANGO (health) =====
+    function isoFromHealthMod_(isoDt) {
+      const m = String(isoDt || '').match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : null;
+    }
 
-async function getHealth_() {
-  const url = API_BASE + '?' + qs({ api: 'health' });
-  const payload = await jsonp(url, '__cbHealth_' + Date.now());
-  if (!payload || payload.error) throw new Error(payload?.message || 'Error health');
-  return payload;
-}
+    function addDaysISO_(isoDate, days) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + Number(days || 0));
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
 
-async function autoInitRange_() {
-  // Toma fecha real del archivo y arma rango útil (7 días)
-  const health = await getHealth_();
-  const mod = health?.archivos?.["detalle_comprobante.csv"]?.modificado;
-  const hasta = isoFromHealthMod_(mod);
-  if (!hasta) return null;
+    async function getHealth_() {
+      const url = API_BASE + '?' + qs({ api: 'health' });
+      const payload = await jsonp(url, '__cbHealth_' + Date.now());
+      if (!payload || payload.error) throw new Error(payload?.message || 'Error health');
+      return payload;
+    }
 
-  const desde = addDaysISO_(hasta, -7);
+    async function autoInitRange_() {
+      const health = await getHealth_();
+      const mod = health?.archivos?.["detalle_comprobante.csv"]?.modificado;
+      const hasta = isoFromHealthMod_(mod);
+      if (!hasta) return null;
 
-  // Set inputs calendario (aunque no estén visibles)
-  const inpD = document.getElementById('desde');
-  const inpH = document.getElementById('hasta');
-  if (inpD) inpD.value = desde;
-  if (inpH) inpH.value = hasta;
+      const desde = addDaysISO_(hasta, -7);
 
-  // Set customStart/customEnd (para que periodSelect=custom funcione coherente)
-  customStart = new Date(desde + 'T00:00:00');
-  customEnd   = new Date(hasta + 'T00:00:00');
+      const inpD = document.getElementById('desde');
+      const inpH = document.getElementById('hasta');
+      if (inpD) inpD.value = desde;
+      if (inpH) inpH.value = hasta;
 
-  return { desde, hasta };
-}
+      customStart = new Date(desde + 'T00:00:00');
+      customEnd   = new Date(hasta + 'T00:00:00');
+
+      // Mostrar “Datos al” aun antes de ventas
+      document.getElementById('lastUpdate').textContent = new Date(hasta + 'T00:00:00').toLocaleDateString('es-AR');
+
+      return { desde, hasta };
+    }
+
     // =========================================================================
     // DATE RANGES - Usa la fecha mas reciente de los datos como referencia
     // =========================================================================
@@ -996,7 +972,7 @@ async function autoInitRange_() {
         const d = parseISODate_(r.fecha);
         return {
           fecha: d,
-          tipo: String(r.tipo || '').toUpperCase().trim(), // FAC / NC / GAR / POL
+          tipo: String(r.tipo || '').toUpperCase().trim(),
           nroComprobante: String(r.nroComprobante || ''),
           sucursal: String(r.sucursal || ''),
           vendedor: String(r.vendedor || ''),
@@ -1011,10 +987,8 @@ async function autoInitRange_() {
 
       maxDataDate = rawData.reduce((m, r) => r.fecha > m ? r.fecha : m, rawData[0].fecha);
 
-      // Header info
       document.getElementById('lastUpdate').textContent = maxDataDate.toLocaleDateString('es-AR');
 
-      // Ajuste de títulos en modo sucursal
       if (BR_MODE) {
         const suc = (BR_SUC || rawData[0].sucursal || 'Sucursal');
         document.getElementById('hdrTitle').innerHTML = 'CHEMES <span>' + esc_(suc) + '</span>';
@@ -1045,55 +1019,22 @@ async function autoInitRange_() {
       btn.classList.add('loading');
       setLoading();
 
+      let effectiveOpts = opts || null;
+
       try {
-  // 1) Si no vienen fechas explícitas, auto-rango según health
-  let effectiveOpts = opts || null;
+        // 1) Si no hay fechas, auto-rango por health (últimos 7 días disponibles)
+        if (!effectiveOpts) {
+          const r = await autoInitRange_();
+          if (r) {
+            const ps = document.getElementById('periodSelect');
+            if (ps) ps.value = 'custom';
+            updateCalendarVisibility();
+            effectiveOpts = r;
+          }
+        }
 
-  if (!effectiveOpts) {
-    const r = await autoInitRange_(); // {desde,hasta}
-    if (r) {
-      // Forzamos "custom" para que no quede “Mes actual” cuando en realidad usamos health-range
-      const ps = document.getElementById('periodSelect');
-      if (ps) ps.value = 'custom';
-      updateCalendarVisibility();
-      effectiveOpts = r;
-    }
-  }
-
-  // 2) Intento 1 (rango default o provisto)
-  await loadVentas(effectiveOpts);
-
-  setReady();
-  updateCalendarVisibility();
-  applyFilters();
-
-  // Load stock + ranking in background
-  loadStockCritico().catch(()=>{});
-  loadRankingTable().catch(()=>{});
-
-} catch (err) {
-
-  // 3) Fallback: si no hay datos, ampliamos ventana a 30 días (una vez)
-  const msg = String(err?.message || err);
-  if (msg.includes('Sin datos de ventas')) {
-    try {
-      const r = effectiveOpts || await autoInitRange_();
-      if (r?.hasta) {
-        const desde2 = addDaysISO_(r.hasta, -30);
-        const ps = document.getElementById('periodSelect');
-        if (ps) ps.value = 'custom';
-        updateCalendarVisibility();
-
-        // actualizar inputs
-        const inpD = document.getElementById('desde');
-        const inpH = document.getElementById('hasta');
-        if (inpD) inpD.value = desde2;
-        if (inpH) inpH.value = r.hasta;
-
-        customStart = new Date(desde2 + 'T00:00:00');
-        customEnd   = new Date(r.hasta + 'T00:00:00');
-
-        await loadVentas({ desde: desde2, hasta: r.hasta });
+        // 2) Intento principal
+        await loadVentas(effectiveOpts);
 
         setReady();
         updateCalendarVisibility();
@@ -1101,17 +1042,46 @@ async function autoInitRange_() {
 
         loadStockCritico().catch(()=>{});
         loadRankingTable().catch(()=>{});
+
+      } catch (err) {
+        // 3) Fallback: ampliar a 30 días si el error es “sin datos”
+        const msg = String(err?.message || err);
+        if (msg.includes('Sin datos de ventas')) {
+          try {
+            const r = effectiveOpts || await autoInitRange_();
+            if (r?.hasta) {
+              const desde2 = addDaysISO_(r.hasta, -30);
+              const ps = document.getElementById('periodSelect');
+              if (ps) ps.value = 'custom';
+              updateCalendarVisibility();
+
+              const inpD = document.getElementById('desde');
+              const inpH = document.getElementById('hasta');
+              if (inpD) inpD.value = desde2;
+              if (inpH) inpH.value = r.hasta;
+
+              customStart = new Date(desde2 + 'T00:00:00');
+              customEnd   = new Date(r.hasta + 'T00:00:00');
+
+              await loadVentas({ desde: desde2, hasta: r.hasta });
+
+              setReady();
+              updateCalendarVisibility();
+              applyFilters();
+
+              loadStockCritico().catch(()=>{});
+              loadRankingTable().catch(()=>{});
+              return;
+            }
+          } catch (_) {}
+        }
+
+        setError(msg);
+
+      } finally {
         btn.classList.remove('loading');
-        return;
       }
-    } catch(_) {}
-  }
-
-  setError(msg);
-
-} finally {
-  btn.classList.remove('loading');
-}
+    }
 
     // =========================================================================
     // FILTERS & CALCS
@@ -1136,7 +1106,6 @@ async function autoInitRange_() {
       let garCnt = 0, polCnt = 0, garImp = 0, polImp = 0;
 
       data.forEach(r => {
-        // neto: sumamos total tal cual venga (NC suele venir negativo)
         if (r.tipo === 'FAC' || r.tipo === 'NC') {
           importe += r.total;
         }
@@ -1167,7 +1136,6 @@ async function autoInitRange_() {
       const curr = calcMetrics(filteredData);
       const prev = calcMetrics(compareData);
 
-      // Ventas
       document.getElementById('kpiSales').textContent = formatCurrency(curr.importe);
       document.getElementById('kpiSalesPrev').textContent = formatCurrency(prev.importe);
       const pct = calcChange(curr.importe, prev.importe);
@@ -1175,11 +1143,9 @@ async function autoInitRange_() {
       el.textContent = (pct >= 0 ? '+' : '') + Math.round(pct) + '%';
       el.className = 'kpi-change ' + (pct >= 0 ? 'up' : 'down');
 
-      // Docs + Ticket
       document.getElementById('kpiDocs').textContent = formatNumber(curr.numDocs);
       document.getElementById('kpiTicket').textContent = formatCurrency(curr.ticket);
 
-      // Unidades
       document.getElementById('kpiUnits').textContent = formatNumber(curr.unidades);
       document.getElementById('kpiUnitsPrev').textContent = formatNumber(prev.unidades);
       const pctU = calcChange(curr.unidades, prev.unidades);
@@ -1187,7 +1153,6 @@ async function autoInitRange_() {
       elU.textContent = (pctU >= 0 ? '+' : '') + Math.round(pctU) + '%';
       elU.className = 'kpi-change ' + (pctU >= 0 ? 'up' : 'down');
 
-      // GAR/POL
       document.getElementById('kpiGar').textContent = formatNumber(curr.garCnt);
       document.getElementById('kpiPol').textContent = formatNumber(curr.polCnt);
       document.getElementById('kpiGarImp').textContent = formatCurrency(curr.garImp);
@@ -1298,7 +1263,7 @@ async function autoInitRange_() {
     }
 
     // =========================================================================
-    // STOCK CRITICO (Opción 1)
+    // STOCK CRITICO
     // =========================================================================
     function fmt2(v) {
       const n = Number(v);
@@ -1315,7 +1280,6 @@ async function autoInitRange_() {
 
       document.getElementById('stkRef').textContent = payload.fecha_refresco || '--';
 
-      // KPIs (sobre quiebres)
       const quiebres = rows.filter(r => Number(r.flag_quiebre) === 1);
       const totalQuiebre = quiebres.length;
       const inconsist = rows.filter(r => Number(r.flag_inconsistente) === 1).length;
@@ -1327,7 +1291,6 @@ async function autoInitRange_() {
       document.getElementById('stkSevero').textContent = formatNumber(severo);
       document.getElementById('stkCob').textContent = formatNumber(porCob);
 
-      // Semáforo (sobre universo del CSV)
       const bands = { rojo:0, naranja:0, amarillo:0, verde:0, gris:0 };
       rows.forEach(r => {
         const u30 = Number(r.unidades_30d || 0);
@@ -1348,12 +1311,11 @@ async function autoInitRange_() {
       const onlyRot = document.getElementById('stkOnlyRot');
 
       function renderTop() {
-        const filterRot = onlyRot.checked;
+        const filterRot = !!onlyRot && onlyRot.checked;
         let list = quiebres.slice();
 
         if (filterRot) list = list.filter(r => Number(r.unidades_30d || 0) >= 2);
 
-        // Orden: cobertura asc (null al final), unidades_30d desc
         list.sort((a,b) => {
           const ac = (a.cobertura_dias == null ? Number.POSITIVE_INFINITY : Number(a.cobertura_dias));
           const bc = (b.cobertura_dias == null ? Number.POSITIVE_INFINITY : Number(b.cobertura_dias));
@@ -1389,12 +1351,12 @@ async function autoInitRange_() {
         }).join('');
       }
 
-      onlyRot.onchange = renderTop;
+      if (onlyRot) onlyRot.onchange = renderTop;
       renderTop();
     }
 
     // =========================================================================
-    // RANKING (desde API)
+    // RANKING
     // =========================================================================
     async function loadRankingTable() {
       const sort = document.getElementById('rankSort').value;
@@ -1445,8 +1407,8 @@ async function autoInitRange_() {
     document.getElementById('rankTopN').addEventListener('change', () => loadRankingTable().catch(()=>{}));
 
     document.getElementById('btnAplicar').addEventListener('click', async () => {
-      const desde = document.getElementById('desde').value; // yyyy-mm-dd
-      const hasta = document.getElementById('hasta').value; // yyyy-mm-dd
+      const desde = document.getElementById('desde').value;
+      const hasta = document.getElementById('hasta').value;
 
       if (!desde || !hasta) { alert('Completar Desde y Hasta'); return; }
       if (desde > hasta) { alert('Rango inválido: Desde > Hasta'); return; }
@@ -1464,10 +1426,6 @@ async function autoInitRange_() {
     // INIT
     // =========================================================================
     window.addEventListener('load', () => {
-      if (!BR_MODE) {
-        // Si querés permitir modo "dirección" sin token, poné REQUIRE_TOKEN_WHEN_SUCURSAL=false en Apps Script.
-        // Acá igual dejamos funcionar sin token para pruebas locales.
-      }
       updateCalendarVisibility();
       loadAll();
     });
@@ -1477,7 +1435,6 @@ async function autoInitRange_() {
     // =========================================================================
     function parseISODate_(s) {
       if (!s) return null;
-      // "YYYY-MM-DD"
       const m = String(s).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
       if (!m) return null;
       const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
